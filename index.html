@@ -1,0 +1,2897 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>El Gato contra el Presidente — 3D Action RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #0b0e17;
+      --glass-bg: rgba(15, 20, 32, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --gold: #f5b942;
+      --gold-bright: #ffd97d;
+      --crimson: #e63946;
+      --emerald: #2ec4b6;
+      --cyan: #4cc9f0;
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Glassmorphism HUD */
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* Player Vitals Card */
+    .vitals-card {
+      padding: 14px 18px;
+      min-width: 310px;
+      pointer-events: auto;
+    }
+
+    .vitals-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .breed-title {
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      color: var(--gold-bright);
+      text-transform: uppercase;
+    }
+
+    .level-badge {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0e17;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .bar-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bar-label {
+      width: 32px;
+      color: var(--text-dim);
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.14s ease-out;
+    }
+
+    .fill-hp { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .fill-en { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .fill-rep { background: linear-gradient(90deg, #d97706, #fbbf24); }
+
+    .bar-val {
+      min-width: 58px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+
+    /* Stats & Radar Center-Right */
+    .hud-right-cluster {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      pointer-events: auto;
+    }
+
+    .stats-card {
+      padding: 12px 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 18px;
+      font-size: 13px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stat-name { color: var(--text-dim); font-weight: 600; }
+    .stat-num { color: var(--gold-bright); font-weight: 800; }
+
+    .buff-pill {
+      grid-column: span 2;
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--emerald);
+    }
+
+    /* Radar / Minimap */
+    .radar-box {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    #radarCanvas {
+      border-radius: 10px;
+      background: rgba(8, 12, 20, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .radar-legend {
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.4px;
+    }
+
+    /* Quest & Audio Top Bar */
+    .quest-panel {
+      padding: 12px 16px;
+      max-width: 330px;
+      pointer-events: auto;
+    }
+
+    .quest-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .quest-body {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #e2e8f0;
+    }
+
+    /* Boss Health Bar */
+    #boss-hud {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, 90vw);
+      padding: 12px 20px;
+      display: none;
+      z-index: 15;
+      border: 1px solid rgba(230, 57, 70, 0.55);
+      background: rgba(24, 10, 16, 0.88);
+    }
+
+    .boss-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .boss-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 900;
+      font-size: 15px;
+      color: #ffccd5;
+      letter-spacing: 0.8px;
+    }
+
+    .boss-phase-tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #e63946;
+      color: #fff;
+    }
+
+    /* Bottom Bar */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .controls-guide {
+      padding: 10px 16px;
+      font-size: 12px;
+      color: #cbd5e1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .controls-guide span strong {
+      color: var(--gold-bright);
+      background: rgba(255,255,255,0.1);
+      padding: 2px 6px;
+      border-radius: 5px;
+      margin-right: 4px;
+    }
+
+    .action-cluster {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .btn-modern {
+      font-family: 'Inter', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(30, 41, 59, 0.85);
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-modern:hover {
+      background: rgba(51, 65, 85, 0.95);
+      border-color: var(--gold);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0e17;
+      border: none;
+      font-weight: 800;
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      transform: translateY(-2px);
+    }
+
+    /* Toast Banner */
+    #toast-banner {
+      position: fixed;
+      top: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      border: 1px solid rgba(245, 185, 66, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 20;
+      text-align: center;
+    }
+
+    /* Fullscreen Overlays (Character Select & End Screens) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.72) 0%, rgba(7, 10, 18, 0.94) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .select-modal {
+      width: min(1040px, 96vw);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-height: 94vh;
+      overflow-y: auto;
+    }
+
+    .hero-header {
+      text-align: center;
+    }
+
+    .hero-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 900;
+      font-size: clamp(24px, 3.6vw, 38px);
+      margin: 0 0 6px 0;
+      background: linear-gradient(180deg, #fff3b0 0%, #f5b942 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 1px;
+    }
+
+    .hero-sub {
+      color: var(--text-dim);
+      font-size: 15px;
+      margin: 0;
+    }
+
+    .breeds-layout {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+
+    .breed-option {
+      background: rgba(30, 41, 59, 0.65);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .breed-option:hover {
+      border-color: rgba(245, 185, 66, 0.5);
+      transform: translateY(-3px);
+    }
+
+    .breed-option.active {
+      background: rgba(45, 58, 82, 0.9);
+      border-color: var(--gold);
+      box-shadow: 0 0 24px rgba(245, 185, 66, 0.25);
+    }
+
+    .breed-opt-name {
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--gold-bright);
+    }
+
+    .breed-opt-role {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .breed-opt-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      font-size: 12px;
+      color: #e2e8f0;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 8px;
+      border-radius: 8px;
+    }
+
+    .breed-opt-passive {
+      font-size: 12px;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+
+    .breed-opt-passive strong {
+      color: var(--emerald);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    @media (max-width: 768px) {
+      .controls-guide { display: none; }
+      .vitals-card { min-width: 240px; padding: 10px 12px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="toast-banner" class="glass-panel"></div>
+
+  <!-- Boss Health Bar -->
+  <div id="boss-hud" class="glass-panel">
+    <div class="boss-header">
+      <span class="boss-title">DON AURELIO — PRESIDENTE DE LA CIUDAD</span>
+      <span id="boss-phase-badge" class="boss-phase-tag">FASE I</span>
+    </div>
+    <div class="bar-track" style="height: 14px; background: rgba(0,0,0,0.55);">
+      <div id="boss-hp-fill" class="bar-fill fill-hp" style="width: 100%;"></div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <!-- Vitals -->
+      <div class="glass-panel vitals-card">
+        <div class="vitals-header">
+          <span id="hud-breed" class="breed-title">GATO CALLEJERO</span>
+          <span id="hud-lvl" class="level-badge">NIVEL 1</span>
+        </div>
+        <div class="bar-group">
+          <div class="bar-row">
+            <span class="bar-label">SALUD</span>
+            <div class="bar-track"><div id="hp-fill" class="bar-fill fill-hp" style="width:100%"></div></div>
+            <span id="hp-val" class="bar-val">130/130</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">ENER.</span>
+            <div class="bar-track"><div id="en-fill" class="bar-fill fill-en" style="width:100%"></div></div>
+            <span id="en-val" class="bar-val">110/110</span>
+          </div>
+          <div class="bar-row">
+            <span class="bar-label">REP.</span>
+            <div class="bar-track"><div id="rep-fill" class="bar-fill fill-rep" style="width:0%"></div></div>
+            <span id="rep-val" class="bar-val">0/100</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quest & Audio -->
+      <div style="display:flex; flex-direction:column; gap:8px; align-items:center;">
+        <div class="glass-panel quest-panel">
+          <div class="quest-tag">Objetivo en la Ciudad</div>
+          <div id="quest-desc" class="quest-body">
+            Aliméntate de los restos de los transeúntes y derrota gatos callejeros para alcanzar <strong>100 de Reputación</strong> y desafiar al Presidente.
+          </div>
+        </div>
+        <button id="btn-sound" class="btn-modern" style="pointer-events:auto; padding:6px 14px; font-size:11px;">
+          Sonido: Activado
+        </button>
+      </div>
+
+      <!-- Stats & Minimap -->
+      <div class="hud-right-cluster">
+        <div class="glass-panel stats-card">
+          <div class="stat-row"><span class="stat-name">Fuerza</span><span id="st-str" class="stat-num">10</span></div>
+          <div class="stat-row"><span class="stat-name">Agilidad</span><span id="st-agi" class="stat-num">10</span></div>
+          <div class="stat-row"><span class="stat-name">Constit.</span><span id="st-con" class="stat-num">10</span></div>
+          <div class="stat-row"><span class="stat-name">Energía</span><span id="st-sta" class="stat-num">10</span></div>
+          <div id="hud-passive-status" class="buff-pill">Pasiva: Estómago de Hierro</div>
+        </div>
+
+        <div class="glass-panel radar-box">
+          <canvas id="radarCanvas" width="116" height="116"></canvas>
+          <span class="radar-legend">NORTE: AYUNTAMIENTO</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="glass-panel controls-guide">
+        <span><strong>WASD</strong> Moverse</span>
+        <span><strong>Ratón</strong> Apuntar dirección de ataque</span>
+        <span><strong>Clic Izq</strong> Zarpazo (Combo)</span>
+        <span><strong>Clic Der / Q</strong> Mordisco Pesado</span>
+        <span><strong>Espacio</strong> Esquiva Ágil</span>
+        <span><strong>E</strong> Maullar (Pedir comida)</span>
+      </div>
+
+      <div class="action-cluster">
+        <button class="btn-modern" id="btn-meow">Maullar (E)</button>
+        <button class="btn-modern" id="btn-dash">Esquivar</button>
+        <button class="btn-modern" id="btn-heavy">Mordisco (Q)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Breed Selection Overlay -->
+  <div id="select-screen" class="modal-backdrop">
+    <div class="glass-panel select-modal">
+      <div class="hero-header">
+        <h1 class="hero-title">EL GATO CONTRA EL PRESIDENTE</h1>
+        <p class="hero-sub">Elige tu linaje felino. Entrena en las calles, apunta con el ratón y destrona al Presidente sin usar armas.</p>
+      </div>
+
+      <div id="breeds-grid" class="breeds-layout"></div>
+
+      <div style="display:flex; justify-content:center; margin-top:4px;">
+        <button id="btn-start-game" class="btn-modern btn-primary" style="font-size:15px; padding:14px 36px; border-radius:12px;">
+          SALIR A CONQUISTAR LA CIUDAD
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Overlay -->
+  <div id="end-screen" class="modal-backdrop" style="display:none;">
+    <div class="glass-panel select-modal" style="max-width:560px; text-align:center;">
+      <h1 id="end-title" class="hero-title">¡VICTORIA SUPREMA!</h1>
+      <p id="end-subtitle" class="hero-sub" style="font-size:16px; color:#e2e8f0; line-height:1.5;"></p>
+      <div id="end-stats-box" style="background:rgba(0,0,0,0.35); padding:16px; border-radius:12px; font-size:14px; line-height:1.7;"></div>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button id="btn-retry-keep" class="btn-modern btn-primary" style="padding:12px 22px;">
+          Reintentar con mis Estadísticas
+        </button>
+        <button id="btn-back-menu" class="btn-modern" style="padding:12px 22px;">
+          Cambiar de Raza
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    /**
+     * ============================================================================
+     * 1. MOTOR DE SONIDO PROCEDURAL (WEB AUDIO API)
+     * ============================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+
+      tone(freq, type, duration, gainVal = 0.12, endFreq = null) {
+        if (this.muted) return;
+        this.init();
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(25, endFreq), t + duration);
+        gain.gain.setValueAtTime(gainVal, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration);
+      }
+
+      meow() {
+        this.tone(480, 'triangle', 0.15, 0.14, 760);
+        setTimeout(() => this.tone(740, 'triangle', 0.24, 0.12, 390), 115);
+      }
+
+      slash(combo = 1) {
+        this.tone(280 + combo * 65, 'sawtooth', 0.09, 0.11, 85);
+      }
+
+      heavyBite() {
+        this.tone(150, 'square', 0.18, 0.16, 48);
+        this.tone(95, 'sawtooth', 0.22, 0.14, 35);
+      }
+
+      hit(crit = false) {
+        this.tone(crit ? 210 : 135, 'sawtooth', 0.12, 0.15, 42);
+      }
+
+      dash() {
+        this.tone(240, 'sine', 0.14, 0.11, 560);
+      }
+
+      eat() {
+        this.tone(440, 'triangle', 0.07, 0.12, 620);
+        setTimeout(() => this.tone(590, 'triangle', 0.09, 0.12, 860), 70);
+      }
+
+      levelUp() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          setTimeout(() => this.tone(f, 'triangle', 0.16, 0.13), idx * 80);
+        });
+      }
+
+      bossSlam() {
+        this.tone(95, 'sawtooth', 0.45, 0.22, 32);
+        this.tone(60, 'square', 0.5, 0.18, 28);
+      }
+    }
+
+    const SFX = new SoundEngine();
+
+    /**
+     * ============================================================================
+     * 2. CATÁLOGO DE RAZAS DE GATOS (ESTADÍSTICAS, COLORES 3D Y PASIVAS)
+     * ============================================================================
+     */
+    const BREEDS = [
+      {
+        id: 'callejero',
+        name: 'Gato Callejero',
+        role: 'Equilibrado / Superviviente',
+        coatColor: 0xd97724,
+        secondaryColor: 0x6b3410,
+        bellyColor: 0xf8edeb,
+        eyeColor: 0xffd166,
+        earInnerColor: 0xf4a261,
+        scale: 1.0,
+        fluff: 1.0,
+        stats: { str: 10, agi: 10, con: 10, sta: 10 },
+        passiveName: 'Estómago de Hierro',
+        passiveDesc: 'Inmune a comida en mal estado y obtiene +25% XP al alimentarse.'
+      },
+      {
+        id: 'mainecoon',
+        name: 'Maine Coon',
+        role: 'Coloso / Fuerza Bruta',
+        coatColor: 0x5c5346,
+        secondaryColor: 0x2b2620,
+        bellyColor: 0xd8d2c5,
+        eyeColor: 0x80ed99,
+        earInnerColor: 0xe07a5f,
+        scale: 1.24,
+        fluff: 1.25,
+        stats: { str: 15, agi: 7, con: 14, sta: 9 },
+        passiveName: 'Peso Pesado',
+        passiveDesc: 'Sus ataques tienen +50% empuje y alta probabilidad de aturdir rivales.'
+      },
+      {
+        id: 'siames',
+        name: 'Siamés',
+        role: 'Asesino / Crítico Letal',
+        coatColor: 0xf2e3c6,
+        secondaryColor: 0x3d2817,
+        bellyColor: 0xfff8eb,
+        eyeColor: 0x00b4d8,
+        earInnerColor: 0x5c3d28,
+        scale: 0.95,
+        fluff: 0.88,
+        stats: { str: 11, agi: 15, con: 8, sta: 12 },
+        passiveName: 'Instinto Letal',
+        passiveDesc: '35% de probabilidad de golpe crítico (x2 daño) y esquiva ultrarrápida.'
+      },
+      {
+        id: 'sphynx',
+        name: 'Sphynx',
+        role: 'Táctico / Evasión y Energía',
+        coatColor: 0xe29598,
+        secondaryColor: 0xb56576,
+        bellyColor: 0xffcdb2,
+        eyeColor: 0x06d6a0,
+        earInnerColor: 0xffb4a2,
+        scale: 0.94,
+        fluff: 0.82,
+        stats: { str: 9, agi: 14, con: 8, sta: 15 },
+        passiveName: 'Aura Inquietante',
+        passiveDesc: 'Ralentiza un 30% los ataques enemigos cercanos y regenera Energía al doble.'
+      },
+      {
+        id: 'persa',
+        name: 'Persa',
+        role: 'Bastión / Resistencia',
+        coatColor: 0xf8f9fa,
+        secondaryColor: 0xdadfe6,
+        bellyColor: 0xffffff,
+        eyeColor: 0xff9f1c,
+        earInnerColor: 0xffccd5,
+        scale: 1.08,
+        fluff: 1.32,
+        stats: { str: 9, agi: 8, con: 15, sta: 11 },
+        passiveName: 'Calma Felina',
+        passiveDesc: 'Reduce un 15% todo el daño recibido y regenera salud fuera de combate.'
+      }
+    ];
+
+    let selectedBreed = BREEDS[0];
+
+    /**
+     * ============================================================================
+     * 3. ESCENA 3D, ILUMINACIÓN Y CONSTRUCCIÓN DE MODELOS ARTICULADOS
+     * ============================================================================
+     */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x162136);
+    scene.fog = new THREE.FogExp2(0x162136, 0.0115);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 220);
+    camera.position.set(0, 18, 18);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    // Iluminación Ambiental y Direccional con Sombras Suaves
+    const hemiLight = new THREE.HemisphereLight(0x9ec5fe, 0x2b2d42, 0.78);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xffe5b4, 1.55);
+    sunLight.position.set(28, 46, 24);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 140;
+    const dShadow = 42;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
+
+    /**
+     * Constructor de Modelo 3D Articulado de Gato
+     */
+    function buildCatMesh(breed) {
+      const root = new THREE.Group();
+      const coatMat = new THREE.MeshStandardMaterial({ color: breed.coatColor, roughness: 0.65 });
+      const secMat = new THREE.MeshStandardMaterial({ color: breed.secondaryColor, roughness: 0.7 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: breed.bellyColor, roughness: 0.75 });
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: breed.eyeColor,
+        emissive: breed.eyeColor,
+        emissiveIntensity: 0.45,
+        roughness: 0.2
+      });
+      const earInMat = new THREE.MeshStandardMaterial({ color: breed.earInnerColor, roughness: 0.6 });
+      const noseMat = new THREE.MeshStandardMaterial({ color: 0xff8fa3, roughness: 0.4 });
+
+      const bodyGroup = new THREE.Group();
+      bodyGroup.position.y = 0.68;
+      root.add(bodyGroup);
+
+      // Torso orgánico
+      const torsoGeo = new THREE.CapsuleGeometry(0.36 * breed.fluff, 0.78, 10, 16);
+      torsoGeo.rotateX(Math.PI / 2);
+      const torso = new THREE.Mesh(torsoGeo, coatMat);
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      bodyGroup.add(torso);
+
+      // Pecho / vientre
+      const chestGeo = new THREE.SphereGeometry(0.33 * breed.fluff, 12, 12);
+      chestGeo.scale(0.95, 0.9, 1.3);
+      const chest = new THREE.Mesh(chestGeo, bellyMat);
+      chest.position.set(0, -0.06, 0.14);
+      bodyGroup.add(chest);
+
+      // Franjas dorsales
+      for (let i = -1; i <= 1; i++) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.56 * breed.fluff, 0.12, 0.12), secMat);
+        stripe.position.set(0, 0.28 * breed.fluff, i * 0.24);
+        bodyGroup.add(stripe);
+      }
+
+      // Cabeza articulada
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.28, 0.62);
+      bodyGroup.add(headGroup);
+
+      const headGeo = new THREE.SphereGeometry(0.36 * (breed.id === 'persa' ? 1.12 : 1.0), 16, 16);
+      headGeo.scale(1.05, 0.95, 0.98);
+      const headMesh = new THREE.Mesh(headGeo, coatMat);
+      headMesh.castShadow = true;
+      headGroup.add(headMesh);
+
+      // Máscara facial (especialmente marcada en Siamés)
+      if (breed.id === 'siames') {
+        const mask = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), secMat);
+        mask.position.set(0, -0.03, 0.2);
+        headGroup.add(mask);
+      }
+
+      // Hocico y nariz
+      const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), bellyMat);
+      muzzle.position.set(0, -0.08, 0.31);
+      headGroup.add(muzzle);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), noseMat);
+      nose.position.set(0, -0.03, 0.43);
+      headGroup.add(nose);
+
+      // Ojos brillantes
+      const eyeGeo = new THREE.SphereGeometry(0.065, 10, 10);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(0.14, 0.06, 0.31);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeR.position.set(-0.14, 0.06, 0.31);
+      headGroup.add(eyeL, eyeR);
+
+      // Orejas puntiagudas (Sphynx las tiene más grandes)
+      const earScale = breed.id === 'sphynx' ? 1.35 : 1.0;
+      const earGeo = new THREE.ConeGeometry(0.13 * earScale, 0.28 * earScale, 6);
+      const earInGeo = new THREE.ConeGeometry(0.07 * earScale, 0.19 * earScale, 6);
+
+      [-1, 1].forEach(side => {
+        const ear = new THREE.Mesh(earGeo, secMat);
+        ear.position.set(side * 0.21, 0.34, 0.02);
+        ear.rotation.z = -side * 0.22;
+        ear.rotation.x = 0.12;
+        ear.castShadow = true;
+        headGroup.add(ear);
+
+        const earIn = new THREE.Mesh(earInGeo, earInMat);
+        earIn.position.set(side * 0.21, 0.33, 0.06);
+        earIn.rotation.z = -side * 0.22;
+        earIn.rotation.x = 0.15;
+        headGroup.add(earIn);
+      });
+
+      // Bigotes 3D finos
+      const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      [-1, 1].forEach(side => {
+        for (let w = -1; w <= 1; w += 2) {
+          const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.003, 0.26, 4), whiskerMat);
+          whisker.rotation.z = Math.PI / 2 + w * 0.12;
+          whisker.position.set(side * 0.22, -0.07 + w * 0.02, 0.34);
+          headGroup.add(whisker);
+        }
+      });
+
+      // 4 Patas articuladas
+      const legs = [];
+      const legPositions = [
+        { x: 0.22, z: 0.38 },  // Delantera izq
+        { x: -0.22, z: 0.38 }, // Delantera der
+        { x: 0.22, z: -0.38 }, // Trasera izq
+        { x: -0.22, z: -0.38 } // Trasera der
+      ];
+
+      legPositions.forEach((lp, idx) => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(lp.x, 0.56, lp.z);
+
+        const legMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.095 * breed.fluff, 0.075, 0.52, 8),
+          idx < 2 ? coatMat : secMat
+        );
+        legMesh.position.y = -0.24;
+        legMesh.castShadow = true;
+        legPivot.add(legMesh);
+
+        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), bellyMat);
+        paw.position.set(0, -0.5, 0.04);
+        legPivot.add(paw);
+
+        root.add(legPivot);
+        legs.push(legPivot);
+      });
+
+      // Cola articulada en 3 segmentos
+      const tailSegments = [];
+      let parentTail = bodyGroup;
+      for (let s = 0; s < 3; s++) {
+        const segPivot = new THREE.Group();
+        segPivot.position.set(0, s === 0 ? 0.14 : 0.32, s === 0 ? -0.54 : 0);
+        if (s === 0) segPivot.rotation.x = -0.55;
+
+        const segMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.065 - s * 0.014, 0.075 - s * 0.014, 0.34, 8),
+          s === 2 ? secMat : coatMat
+        );
+        segMesh.position.y = 0.16;
+        segMesh.castShadow = true;
+        segPivot.add(segMesh);
+
+        parentTail.add(segPivot);
+        tailSegments.push(segPivot);
+        parentTail = segPivot;
+      }
+
+      root.scale.setScalar(breed.scale);
+
+      return { root, bodyGroup, headGroup, legs, tailSegments };
+    }
+
+    /**
+     * Constructor de Modelo 3D del Jefe Final: EL PRESIDENTE DON AURELIO
+     */
+    function buildPresidentMesh() {
+      const root = new THREE.Group();
+      const suitMat = new THREE.MeshStandardMaterial({ color: 0x16213e, roughness: 0.45, metalness: 0.15 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: 0xf8f9fa, roughness: 0.5 });
+      const tieMat = new THREE.MeshStandardMaterial({ color: 0xd90429, roughness: 0.4 });
+      const sashMat = new THREE.MeshStandardMaterial({
+        color: 0xffb703,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.35,
+        metalness: 0.4,
+        roughness: 0.3
+      });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4a261, roughness: 0.55 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+
+      // Piernas
+      const legs = [];
+      [-0.26, 0.26].forEach(lx => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(lx, 1.1, 0);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 1.1, 10), suitMat);
+        leg.position.y = -0.55;
+        leg.castShadow = true;
+        legPivot.add(leg);
+        root.add(legPivot);
+        legs.push(legPivot);
+      });
+
+      // Torso imponente
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.35, 0.58), suitMat);
+      torso.position.y = 1.75;
+      torso.castShadow = true;
+      root.add(torso);
+
+      // Camisa y corbata roja
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.25, 0.61), shirtMat);
+      shirt.position.y = 1.76;
+      root.add(shirt);
+
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.95, 0.63), tieMat);
+      tie.position.y = 1.72;
+      root.add(tie);
+
+      // Banda presidencial cruzada
+      const sash = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.18, 0.64), sashMat);
+      sash.position.y = 1.78;
+      sash.rotation.z = -0.68;
+      root.add(sash);
+
+      // Brazos articulados
+      const arms = [];
+      [-0.68, 0.68].forEach(ax => {
+        const armPivot = new THREE.Group();
+        armPivot.position.set(ax, 2.3, 0);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 1.05, 10), suitMat);
+        arm.position.y = -0.48;
+        arm.castShadow = true;
+        armPivot.add(arm);
+
+        const fist = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 10), skinMat);
+        fist.position.y = -1.02;
+        armPivot.add(fist);
+
+        root.add(armPivot);
+        arms.push(armPivot);
+      });
+
+      // Cabeza y cabello plateado
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), skinMat);
+      head.position.y = 2.82;
+      head.castShadow = true;
+      root.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+      hair.position.set(0, 2.86, -0.04);
+      root.add(hair);
+
+      // Ojos brillantes de furia presidencial
+      const bossEyeMat = new THREE.MeshStandardMaterial({
+        color: 0xff4d6d,
+        emissive: 0xff002b,
+        emissiveIntensity: 0.9
+      });
+      [-0.14, 0.14].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), bossEyeMat);
+        eye.position.set(ex, 2.84, 0.38);
+        root.add(eye);
+      });
+
+      // Aura de Fase 3 (oculta al inicio)
+      const auraRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 1.45, 32),
+        new THREE.MeshBasicMaterial({ color: 0xffb703, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+      );
+      auraRing.rotation.x = -Math.PI / 2;
+      auraRing.position.y = 0.06;
+      root.add(auraRing);
+
+      root.scale.setScalar(1.22);
+      return { root, legs, arms, auraRing };
+    }
+
+    /**
+     * Constructor de Modelo 3D de Perro Guardaespaldas (Dóberman)
+     */
+    function buildDogMesh() {
+      const root = new THREE.Group();
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x1b1d24, roughness: 0.55 });
+      const tanMat = new THREE.MeshStandardMaterial({ color: 0xbc6c25, roughness: 0.65 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: 0xef233c, emissive: 0xd90429, emissiveIntensity: 0.8 });
+
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.95, 8, 12), blackMat);
+      torso.rotation.x = Math.PI / 2;
+      torso.position.y = 0.78;
+      torso.castShadow = true;
+      root.add(torso);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.56), blackMat);
+      head.position.set(0, 1.15, 0.68);
+      head.castShadow = true;
+      root.add(head);
+
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.36), tanMat);
+      snout.position.set(0, 1.08, 0.98);
+      root.add(snout);
+
+      [-0.14, 0.14].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 5), blackMat);
+        ear.position.set(ex, 1.46, 0.58);
+        root.add(ear);
+
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+        eye.position.set(ex, 1.22, 0.95);
+        root.add(eye);
+      });
+
+      const legs = [];
+      [
+        { x: 0.22, z: 0.45 }, { x: -0.22, z: 0.45 },
+        { x: 0.22, z: -0.45 }, { x: -0.22, z: -0.45 }
+      ].forEach(lp => {
+        const pivot = new THREE.Group();
+        pivot.position.set(lp.x, 0.68, lp.z);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.68, 8), tanMat);
+        leg.position.y = -0.34;
+        leg.castShadow = true;
+        pivot.add(leg);
+        root.add(pivot);
+        legs.push(pivot);
+      });
+
+      return { root, legs };
+    }
+
+    /**
+     * Constructor de Transeúnte Humano 3D
+     */
+    function buildHumanMesh(variant) {
+      const root = new THREE.Group();
+      const shirtColors = [0xe63946, 0x457b9d, 0x2a9d8f, 0xf4a261, 0x7209b7, 0x3a86ff];
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColors[variant % shirtColors.length], roughness: 0.6 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2b2d42, roughness: 0.75 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf4a261, roughness: 0.6 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: variant % 2 === 0 ? 0x3d2c2e : 0xd4a373, roughness: 0.7 });
+
+      const legs = [];
+      [-0.18, 0.18].forEach(lx => {
+        const p = new THREE.Group();
+        p.position.set(lx, 0.95, 0);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.95, 8), pantsMat);
+        m.position.y = -0.47;
+        m.castShadow = true;
+        p.add(m);
+        root.add(p);
+        legs.push(p);
+      });
+
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.65, 8, 12), shirtMat);
+      torso.position.y = 1.48;
+      torso.castShadow = true;
+      root.add(torso);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 14), skinMat);
+      head.position.y = 2.18;
+      head.castShadow = true;
+      root.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), hairMat);
+      hair.position.y = 2.21;
+      root.add(hair);
+
+      return { root, legs };
+    }
+
+    /**
+     * ============================================================================
+     * 4. CONSTRUCCIÓN DE LA CIUDAD 3D Y COLISIONES
+     * ============================================================================
+     */
+    const WORLD_HALF = 56; // Mapa de 112x112 unidades
+    const colliders = []; // Cajas AABB { minX, maxX, minZ, maxZ }
+
+    function addCollider(x, z, w, d) {
+      colliders.push({
+        minX: x - w / 2,
+        maxX: x + w / 2,
+        minZ: z - d / 2,
+        maxZ: z + d / 2
+      });
+    }
+
+    function canMoveTo(x, z, radius = 0.55) {
+      if (x < -WORLD_HALF + 2 || x > WORLD_HALF - 2 || z < -WORLD_HALF + 2 || z > WORLD_HALF - 2) {
+        return false;
+      }
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function buildCityEnvironment() {
+      // Suelo base (Asfalto urbano)
+      const groundGeo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2);
+      groundGeo.rotateX(-Math.PI / 2);
+      const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x242836, roughness: 0.88 });
+      const ground = new THREE.Mesh(groundGeo, asphaltMat);
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Líneas viales amarillas
+      const lineMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      for (let i = -48; i <= 48; i += 6) {
+        if (Math.abs(i) > 14) {
+          const dashZ = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 2.6), lineMat);
+          dashZ.rotation.x = -Math.PI / 2;
+          dashZ.position.set(0, 0.02, i);
+          scene.add(dashZ);
+
+          const dashX = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.35), lineMat);
+          dashX.rotation.x = -Math.PI / 2;
+          dashX.position.set(i, 0.02, 10);
+          scene.add(dashX);
+        }
+      }
+
+      // 1. ZONA SUR-ESTE: Callejón Inicial y Manzanas Residenciales
+      createSidewalkZone(26, 28, 38, 36, 0x475569);
+      createBuilding(34, 36, 12, 14, 10, 0x334155);
+      createBuilding(18, 38, 10, 16, 10, 0x3b4252);
+
+      // 2. ZONA SUR-OESTE: Distrito Comercial
+      createSidewalkZone(-26, 28, 38, 36, 0x475569);
+      createBuilding(-32, 34, 14, 18, 12, 0x2e3440);
+      createBuilding(-18, 22, 10, 12, 9, 0x434c5e);
+
+      // 3. ZONA ESTE: Parque Central Verde con Fuente
+      createSidewalkZone(28, -14, 36, 32, 0x2d6a4f);
+      createParkFountain(28, -14);
+      const treeSpots = [
+        [16, -24], [38, -24], [18, -4], [38, -4], [24, -26], [34, -2]
+      ];
+      treeSpots.forEach(([tx, tz]) => createTree(tx, tz));
+
+      // 4. ZONA OESTE: Paseo de los Cafés
+      createSidewalkZone(-28, -14, 36, 32, 0x475569);
+      createBuilding(-35, -16, 12, 16, 14, 0x3b3355);
+
+      // 5. ZONA NORTE (z: -24 a -52): MONUMENTAL PLAZA DEL AYUNTAMIENTO
+      createSidewalkZone(0, -36, 44, 28, 0xe2e8f0);
+
+      // Alfombra roja hacia el Palacio Presidencial
+      const carpet = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.5, 22),
+        new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.7 })
+      );
+      carpet.rotation.x = -Math.PI / 2;
+      carpet.position.set(0, 0.14, -37);
+      carpet.receiveShadow = true;
+      scene.add(carpet);
+
+      // Palacio Presidencial al fondo norte
+      createBuilding(0, -49, 32, 18, 8, 0xf8fafc);
+      addCollider(0, -49, 32, 8);
+
+      // Columnas clásicas monumentales en la Plaza
+      const colMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
+      [-12, -6, 6, 12].forEach(cx => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 9, 14), colMat);
+        col.position.set(cx, 4.5, -44);
+        col.castShadow = true;
+        scene.add(col);
+        addCollider(cx, -44, 1.5, 1.5);
+      });
+
+      // Farolas urbanas con luz cálida
+      const lampCoords = [
+        [11, 24], [-11, 24], [11, 4], [-11, 4],
+        [11, -18], [-11, -18], [-16, -26], [16, -26]
+      ];
+      lampCoords.forEach(([lx, lz], idx) => createStreetLamp(lx, lz, idx % 2 === 0));
+
+      // Cubos de basura y bancos
+      [
+        [15, 20], [24, 18], [-15, 18], [-22, 4], [14, -10], [-14, -10]
+      ].forEach(([bx, bz]) => createTrashCan(bx, bz));
+
+      [
+        [20, -14], [36, -14], [-20, -8], [18, 28]
+      ].forEach(([bx, bz]) => createBench(bx, bz));
+    }
+
+    function createSidewalkZone(x, z, w, d, colorHex) {
+      const geo = new THREE.BoxGeometry(w, 0.22, d);
+      const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, 0.05, z);
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+
+    function createBuilding(x, z, w, h, d, wallColor) {
+      const group = new THREE.Group();
+      const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.75 });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+      mesh.position.y = h / 2;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+
+      // Cornisa superior
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.6, 0.6, d + 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+      );
+      roof.position.y = h + 0.2;
+      group.add(roof);
+
+      // Ventanas luminosas
+      const winMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xfacc15,
+        emissiveIntensity: 0.55
+      });
+      const cols = Math.floor(w / 3.2);
+      const rows = Math.floor(h / 4);
+      for (let r = 1; r <= rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const wx = -w / 2 + 1.8 + c * 3.1;
+          const wy = r * 3.4 - 1.2;
+          const winFront = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), winMat);
+          winFront.position.set(wx, wy, d / 2 + 0.03);
+          group.add(winFront);
+        }
+      }
+
+      group.position.set(x, 0, z);
+      scene.add(group);
+      addCollider(x, z, w, d);
+    }
+
+    function createTree(x, z) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.45, 3.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 })
+      );
+      trunk.position.y = 1.6;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2b9348, roughness: 0.8 });
+      const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), foliageMat);
+      c1.position.y = 4.1;
+      c1.castShadow = true;
+      g.add(c1);
+
+      const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 1), foliageMat);
+      c2.position.set(0.8, 5.2, 0.5);
+      c2.castShadow = true;
+      g.add(c2);
+
+      g.position.set(x, 0, z);
+      scene.add(g);
+      addCollider(x, z, 1.1, 1.1);
+    }
+
+    function createParkFountain(x, z) {
+      const g = new THREE.Group();
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 });
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.35,
+        roughness: 0.15
+      });
+
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.7, 0.85, 20), stoneMat);
+      basin.position.y = 0.45;
+      basin.castShadow = true;
+      basin.receiveShadow = true;
+      g.add(basin);
+
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 0.75, 20), waterMat);
+      water.position.y = 0.52;
+      g.add(water);
+
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.4, 12), stoneMat);
+      pillar.position.y = 1.4;
+      g.add(pillar);
+
+      g.position.set(x, 0, z);
+      scene.add(g);
+      addCollider(x, z, 6.8, 6.8);
+    }
+
+    function createStreetLamp(x, z, withPointLight) {
+      const g = new THREE.Group();
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 });
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 5.4, 8), poleMat);
+      pole.position.y = 2.7;
+      pole.castShadow = true;
+      g.add(pole);
+
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      bulb.position.y = 5.5;
+      g.add(bulb);
+
+      if (withPointLight) {
+        const ptLight = new THREE.PointLight(0xffb703, 18, 18, 1.6);
+        ptLight.position.set(0, 5.2, 0);
+        g.add(ptLight);
+      }
+
+      g.position.set(x, 0, z);
+      scene.add(g);
+      addCollider(x, z, 0.6, 0.6);
+    }
+
+    function createTrashCan(x, z) {
+      const can = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.38, 1.15, 12),
+        new THREE.MeshStandardMaterial({ color: 0x3f6212, metalness: 0.4, roughness: 0.5 })
+      );
+      can.position.set(x, 0.65, z);
+      can.castShadow = true;
+      scene.add(can);
+      addCollider(x, z, 0.9, 0.9);
+    }
+
+    function createBench(x, z) {
+      const bench = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.65, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 })
+      );
+      bench.position.set(x, 0.45, z);
+      bench.castShadow = true;
+      scene.add(bench);
+      addCollider(x, z, 2.6, 0.9);
+    }
+
+    /**
+     * ============================================================================
+     * 5. INDICADOR DE APUNTADO CON RATÓN (RAYCASTING 3D) Y BRÚJULA HACIA EL JEFE
+     * ============================================================================
+     */
+    const aimReticle = new THREE.Group();
+    const outerRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.72, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    outerRing.rotation.x = -Math.PI / 2;
+    aimReticle.add(outerRing);
+
+    const aimCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 0.55, 4),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+    );
+    aimCone.rotation.x = Math.PI / 2;
+    aimCone.position.set(0, 0.08, 0.95);
+    aimReticle.add(aimCone);
+    aimReticle.position.y = 0.25;
+    scene.add(aimReticle);
+
+    // Flecha guía en el suelo alrededor del gato cuando alcanza 100 REP
+    const bossCompassArrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 0.85, 4),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    bossCompassArrow.rotation.x = Math.PI / 2;
+    bossCompassArrow.visible = false;
+    scene.add(bossCompassArrow);
+
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2(0, 0);
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.2);
+    const aimWorldPoint = new THREE.Vector3(22, 0.2, 22);
+
+    window.addEventListener('mousemove', e => {
+      mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    /**
+     * ============================================================================
+     * 6. ESTADO GLOBAL DEL JUEGO, COMIDA, ENEMIGOS Y JEFE FINAL DE 3 FASES
+     * ============================================================================
+     */
+    const FOOD_CATALOG = [
+      { id: 'tuna', name: 'Lata de Atún', color: 0x38bdf8, hp: 18, stat: 'agi', xp: 20, rep: 5 },
+      { id: 'chicken', name: 'Muslo de Pollo', color: 0xf59e0b, hp: 22, stat: 'str', xp: 20, rep: 5 },
+      { id: 'steak', name: 'Filete Tierno', color: 0xe63946, hp: 32, stat: 'con', xp: 22, rep: 7 },
+      { id: 'milk', name: 'Cartón de Leche', color: 0xf8fafc, hp: 40, stat: 'sta', xp: 18, rep: 4 },
+      { id: 'trash', name: 'Restos de Basura', color: 0x84cc16, hp: 12, stat: 'con', xp: 16, rep: 3, isTrash: true },
+      { id: 'catnip', name: 'Hierba Gatera', color: 0x10b981, hp: 28, stat: 'all', xp: 15, rep: 9, isCatnip: true }
+    ];
+
+    const Game = {
+      active: false,
+      ended: false,
+      cameraShake: 0,
+      player: null,
+      statXP: { str: 0, agi: 0, con: 0, sta: 0 },
+      foods: [],
+      humans: [],
+      enemies: [],
+      projectiles: [],
+      telegraphs: [],
+      particles: [],
+      slashEffects: [],
+      boss: null,
+      catsBeat: 0,
+      foodEaten: 0
+    };
+
+    const Keys = {};
+
+    function showToast(msg, duration = 2600) {
+      const el = document.getElementById('toast-banner');
+      el.innerHTML = msg;
+      el.style.opacity = '1';
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.style.opacity = '0'; }, duration);
+    }
+
+    function createPlayerEntity(breed, keepStats = false) {
+      const prev = Game.player;
+      const str = keepStats && prev ? prev.str : breed.stats.str;
+      const agi = keepStats && prev ? prev.agi : breed.stats.agi;
+      const con = keepStats && prev ? prev.con : breed.stats.con;
+      const sta = keepStats && prev ? prev.sta : breed.stats.sta;
+      const level = keepStats && prev ? prev.level : 1;
+      const rep = keepStats && prev ? prev.rep : 0;
+
+      if (prev && prev.mesh) scene.remove(prev.mesh.root);
+
+      const mesh = buildCatMesh(breed);
+      mesh.root.position.set(22, 0.15, 24);
+      scene.add(mesh.root);
+
+      const maxHp = 80 + con * 7;
+      const maxEn = 70 + sta * 6;
+
+      Game.player = {
+        breed,
+        mesh,
+        x: 22,
+        y: 0.15,
+        z: 24,
+        vy: 0,
+        yaw: Math.PI,
+        level,
+        rep,
+        repMax: 100,
+        str,
+        agi,
+        con,
+        sta,
+        hp: maxHp,
+        maxHp,
+        energy: maxEn,
+        maxEnergy: maxEn,
+        comboStep: 0,
+        comboResetTimer: 0,
+        attackCd: 0,
+        dashCd: 0,
+        dashTime: 0,
+        dashVec: new THREE.Vector3(),
+        invuln: 0,
+        catnipTimer: 0,
+        poisonTimer: 0,
+        outOfCombat: 0,
+        walkCycle: 0
+      };
+    }
+
+    function clearDynamicObjects() {
+      Game.foods.forEach(f => scene.remove(f.mesh));
+      Game.humans.forEach(h => scene.remove(h.mesh.root));
+      Game.enemies.forEach(e => {
+        scene.remove(e.mesh.root);
+        if (e.hpBarSprite) scene.remove(e.hpBarSprite);
+      });
+      Game.projectiles.forEach(pr => scene.remove(pr.mesh));
+      Game.telegraphs.forEach(tg => scene.remove(tg.mesh));
+      Game.particles.forEach(pt => scene.remove(pt.mesh));
+      Game.slashEffects.forEach(sl => scene.remove(sl.mesh));
+
+      Game.foods = [];
+      Game.humans = [];
+      Game.enemies = [];
+      Game.projectiles = [];
+      Game.telegraphs = [];
+      Game.particles = [];
+      Game.slashEffects = [];
+      Game.boss = null;
+    }
+
+    function populateCityEntities() {
+      clearDynamicObjects();
+
+      // Transeúntes humanos
+      const humanSpawns = [
+        [16, 22], [24, 16], [12, 10], [-14, 16], [-22, 24],
+        [15, -6], [24, -18], [-15, -8], [-22, -20], [8, -22]
+      ];
+      humanSpawns.forEach(([hx, hz], i) => {
+        const mesh = buildHumanMesh(i);
+        mesh.root.position.set(hx, 0.15, hz);
+        scene.add(mesh.root);
+        Game.humans.push({
+          mesh,
+          x: hx,
+          z: hz,
+          vx: (Math.random() - 0.5) * 2.4,
+          vz: (Math.random() - 0.5) * 2.4,
+          dropTimer: 2 + Math.random() * 6,
+          begCd: 0,
+          walkCycle: 0
+        });
+      });
+
+      // Comida inicial por el barrio
+      spawnFood(20, 22, FOOD_CATALOG[0]);
+      spawnFood(25, 25, FOOD_CATALOG[1]);
+      spawnFood(18, 28, FOOD_CATALOG[3]);
+      spawnFood(28, -10, FOOD_CATALOG[5]); // Hierba gatera en el parque
+      spawnFood(-18, 16, FOOD_CATALOG[2]);
+      spawnFood(14, 18, FOOD_CATALOG[4]);
+
+      // Gatos rivales por zonas
+      const rivals = [
+        { x: 18, z: 20, breed: BREEDS[0], lvl: 1, name: 'Zarpa Oxidada' },
+        { x: 28, z: 18, breed: BREEDS[2], lvl: 1, name: 'Relámpago Crema' },
+        { x: 20, z: -8, breed: BREEDS[4], lvl: 2, name: 'Conde Algodón' },
+        { x: 34, z: -18, breed: BREEDS[1], lvl: 2, name: 'Colmillo del Parque' },
+        { x: -18, z: 24, breed: BREEDS[3], lvl: 3, name: 'Sombra Egipcia' },
+        { x: -20, z: -12, breed: BREEDS[1], lvl: 3, name: 'Titán del Café' },
+        { x: 0, z: -20, breed: BREEDS[2], lvl: 4, name: 'Guardia de la Plaza' }
+      ];
+      rivals.forEach(r => spawnRivalCat(r.x, r.z, r.breed, r.lvl, r.name));
+
+      // Jefe Final en la Plaza del Ayuntamiento
+      spawnPresidentBoss();
+    }
+
+    function spawnFood(x, z, type = null) {
+      const foodType = type || FOOD_CATALOG[Math.floor(Math.random() * FOOD_CATALOG.length)];
+      const group = new THREE.Group();
+
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.36, 0.24, 12),
+        new THREE.MeshStandardMaterial({
+          color: foodType.color,
+          emissive: foodType.color,
+          emissiveIntensity: foodType.isCatnip ? 0.55 : 0.18,
+          roughness: 0.35
+        })
+      );
+      base.castShadow = true;
+      group.add(base);
+
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(0.38, 0.48, 20),
+        new THREE.MeshBasicMaterial({ color: foodType.color, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = -0.1;
+      group.add(halo);
+
+      group.position.set(x, 0.36, z);
+      scene.add(group);
+
+      Game.foods.push({
+        type: foodType,
+        mesh: group,
+        x,
+        z,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function createEnemyHealthSprite(name, level) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      const tex = new THREE.CanvasTexture(canvas);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sprite.scale.set(2.8, 0.7, 1);
+      scene.add(sprite);
+
+      return {
+        sprite,
+        update(hp, maxHp) {
+          ctx.clearRect(0, 0, 256, 64);
+          ctx.font = 'bold 20px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillText(`Nv.${level} ${name}`, 128, 24);
+
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(38, 34, 180, 14);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(40, 36, 176 * Math.max(0, hp / maxHp), 10);
+          tex.needsUpdate = true;
+        }
+      };
+    }
+
+    function spawnRivalCat(x, z, breed, lvl, name) {
+      const mesh = buildCatMesh(breed);
+      mesh.root.position.set(x, 0.15, z);
+      scene.add(mesh.root);
+
+      const maxHp = 65 + lvl * 34 + breed.stats.con * 4;
+      const hpUI = createEnemyHealthSprite(name, lvl);
+      hpUI.update(maxHp, maxHp);
+
+      Game.enemies.push({
+        isBoss: false,
+        isDog: false,
+        name,
+        breed,
+        level: lvl,
+        mesh,
+        hpBarSprite: hpUI.sprite,
+        hpUI,
+        x,
+        z,
+        homeX: x,
+        homeZ: z,
+        yaw: Math.random() * Math.PI * 2,
+        hp: maxHp,
+        maxHp,
+        damage: 9 + lvl * 5 + Math.floor(breed.stats.str * 0.6),
+        speed: 3.4 + breed.stats.agi * 0.14,
+        attackCd: 1.0,
+        stunTimer: 0,
+        walkCycle: 0
+      });
+    }
+
+    function spawnSecurityDog(x, z) {
+      const mesh = buildDogMesh();
+      mesh.root.position.set(x, 0.15, z);
+      scene.add(mesh.root);
+
+      const maxHp = 135;
+      const hpUI = createEnemyHealthSprite('Dóberman Presidencial', 5);
+      hpUI.update(maxHp, maxHp);
+
+      Game.enemies.push({
+        isBoss: false,
+        isDog: true,
+        name: 'Dóberman Presidencial',
+        level: 5,
+        mesh,
+        hpBarSprite: hpUI.sprite,
+        hpUI,
+        x,
+        z,
+        homeX: x,
+        homeZ: z,
+        yaw: 0,
+        hp: maxHp,
+        maxHp,
+        damage: 22,
+        speed: 5.5,
+        attackCd: 1.0,
+        stunTimer: 0,
+        walkCycle: 0
+      });
+    }
+
+    function spawnPresidentBoss() {
+      const mesh = buildPresidentMesh();
+      mesh.root.position.set(0, 0.15, -36);
+      scene.add(mesh.root);
+
+      const boss = {
+        isBoss: true,
+        isDog: false,
+        name: 'Don Aurelio',
+        level: 8,
+        mesh,
+        x: 0,
+        z: -36,
+        yaw: 0,
+        hp: 950,
+        maxHp: 950,
+        phase: 1,
+        speed: 4.3,
+        attackCd: 1.2,
+        specialCd: 3.2,
+        dashCd: 5.0,
+        dashTime: 0,
+        dashDir: new THREE.Vector3(),
+        stunTimer: 0,
+        engaged: false,
+        walkCycle: 0
+      };
+      Game.boss = boss;
+      Game.enemies.push(boss);
+    }
+
+    /**
+     * ============================================================================
+     * 7. EFECTOS 3D DE COMBATE (ESTELAS DE GARRAS, PARTÍCULAS, ONDAS SÍSMICAS)
+     * ============================================================================
+     */
+    function spawnClawSlashEffect(x, z, yaw, isHeavy = false) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({
+        color: isHeavy ? 0xfbbf24 : 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+
+      for (let i = -1; i <= 1; i++) {
+        const arc = new THREE.Mesh(
+          new THREE.RingGeometry(isHeavy ? 1.1 : 0.85, isHeavy ? 1.55 : 1.15, 16, 1, -0.75, 1.5),
+          mat
+        );
+        arc.rotation.x = -Math.PI / 2;
+        arc.rotation.z = -Math.PI / 2;
+        arc.position.y = 0.65 + i * 0.16;
+        group.add(arc);
+      }
+
+      group.position.set(x, 0.15, z);
+      group.rotation.y = yaw;
+      scene.add(group);
+      Game.slashEffects.push({ mesh: group, life: 0.22, maxLife: 0.22 });
+    }
+
+    function spawnParticles3D(x, y, z, colorHex, count = 10) {
+      const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        scene.add(m);
+        Game.particles.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 7,
+          vy: 2.5 + Math.random() * 4.5,
+          vz: (Math.random() - 0.5) * 7,
+          life: 0.45 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function spawnTelegraphZone(x, z, radius, delay, damage, isShockwave = false) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.1, radius, 32),
+        new THREE.MeshBasicMaterial({
+          color: 0xe63946,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.32
+        })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.24, z);
+      scene.add(ring);
+
+      Game.telegraphs.push({
+        mesh: ring,
+        x,
+        z,
+        radius,
+        timer: delay,
+        maxTimer: delay,
+        damage,
+        isShockwave
+      });
+    }
+
+    function spawnPresidentBriefcase(x, z, angle, speed, damage) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.45, 0.2),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, metalness: 0.4, roughness: 0.4 })
+      );
+      mesh.position.set(x, 1.1, z);
+      mesh.castShadow = true;
+      scene.add(mesh);
+
+      Game.projectiles.push({
+        mesh,
+        x,
+        z,
+        vx: Math.sin(angle) * speed,
+        vz: Math.cos(angle) * speed,
+        damage,
+        life: 3.5
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 8. ACCIONES DEL JUGADOR (APUNTADO CON RATÓN, COMBO, MORDISCO, ESQUIVA, MAULLIDO)
+     * ============================================================================
+     */
+    function performLightSlash() {
+      if (!Game.active || Game.ended) return;
+      const p = Game.player;
+      if (p.attackCd > 0) return;
+
+      const enCost = 9;
+      if (p.energy < enCost) {
+        showToast('¡Sin energía suficiente!', 1100);
+        return;
+      }
+
+      p.energy -= enCost;
+      p.outOfCombat = 0;
+      p.comboStep = (p.comboStep % 3) + 1;
+      p.comboResetTimer = 1.1;
+
+      const agiFactor = Math.max(0.45, 1 - (p.agi - 10) * 0.025);
+      p.attackCd = (p.comboStep === 3 ? 0.42 : 0.25) * agiFactor;
+
+      // Impulso hacia donde apunta el ratón
+      const dirX = Math.sin(p.yaw);
+      const dirZ = Math.cos(p.yaw);
+      const stepDist = p.comboStep === 3 ? 0.65 : 0.35;
+      if (canMoveTo(p.x + dirX * stepDist, p.z + dirZ * stepDist)) {
+        p.x += dirX * stepDist;
+        p.z += dirZ * stepDist;
+      }
+
+      SFX.slash(p.comboStep);
+      spawnClawSlashEffect(p.x, p.z, p.yaw, p.comboStep === 3);
+
+      const range = p.comboStep === 3 ? 2.75 : 2.35;
+      const comboMult = p.comboStep === 3 ? 1.45 : 1.0;
+      const catnipMult = p.catnipTimer > 0 ? 1.4 : 1.0;
+      const baseDmg = (11 + p.str * 1.75) * comboMult * catnipMult;
+
+      applyMeleeConeHit(range, 1.55, baseDmg, p.comboStep === 3 ? 1.2 : 0.55, p.comboStep === 3 ? 0.45 : 0);
+    }
+
+    function performHeavyBite() {
+      if (!Game.active || Game.ended) return;
+      const p = Game.player;
+      if (p.attackCd > 0) return;
+
+      const enCost = 24;
+      if (p.energy < enCost) {
+        showToast('¡Necesitas 24 de Energía para Mordisco Pesado!', 1200);
+        return;
+      }
+
+      p.energy -= enCost;
+      p.outOfCombat = 0;
+      p.vy = 5.2;
+      const agiFactor = Math.max(0.5, 1 - (p.agi - 10) * 0.02);
+      p.attackCd = 0.62 * agiFactor;
+
+      const dirX = Math.sin(p.yaw);
+      const dirZ = Math.cos(p.yaw);
+      if (canMoveTo(p.x + dirX * 0.9, p.z + dirZ * 0.9)) {
+        p.x += dirX * 0.9;
+        p.z += dirZ * 0.9;
+      }
+
+      SFX.heavyBite();
+      spawnClawSlashEffect(p.x, p.z, p.yaw, true);
+
+      const catnipMult = p.catnipTimer > 0 ? 1.4 : 1.0;
+      const baseDmg = (22 + p.str * 2.85) * catnipMult;
+      applyMeleeConeHit(2.95, 1.75, baseDmg, 1.85, 0.95);
+    }
+
+    function applyMeleeConeHit(range, arcAngle, rawDmg, knockback, stunDuration) {
+      const p = Game.player;
+      const forward = new THREE.Vector2(Math.sin(p.yaw), Math.cos(p.yaw));
+
+      Game.enemies.forEach(en => {
+        if (en.hp <= 0) return;
+        const toEn = new THREE.Vector2(en.x - p.x, en.z - p.z);
+        const dist = toEn.length();
+
+        if (dist <= range + (en.isBoss ? 0.7 : 0.2)) {
+          if (dist > 0.05) {
+            toEn.normalize();
+            const dot = forward.dot(toEn);
+            const angle = Math.acos(Math.min(1, Math.max(-1, dot)));
+            if (angle > arcAngle) return;
+          }
+
+          if (en.isBoss && p.rep < p.repMax) {
+            showToast('¡Necesitas <strong>100 de Reputación</strong> para retar al Presidente!', 2200);
+            return;
+          }
+
+          const critChance = (p.breed.id === 'siames' ? 0.35 : 0.1) + p.agi * 0.005;
+          const isCrit = Math.random() < critChance;
+          const dmg = Math.round(rawDmg * (isCrit ? 2.0 : 1.0));
+
+          en.hp -= dmg;
+          if (en.isBoss) en.engaged = true;
+          if (en.hpUI) en.hpUI.update(en.hp, en.maxHp);
+
+          // Empuje y aturdimiento
+          const kbMult = p.breed.id === 'mainecoon' ? 1.5 : 1.0;
+          const actualKb = (en.isBoss ? knockback * 0.25 : knockback) * kbMult;
+          const nx = en.x + forward.x * actualKb;
+          const nz = en.z + forward.y * actualKb;
+          if (canMoveTo(nx, nz, en.isBoss ? 0.9 : 0.55)) {
+            en.x = nx;
+            en.z = nz;
+          }
+
+          if (stunDuration > 0 || (p.breed.id === 'mainecoon' && Math.random() < 0.35)) {
+            en.stunTimer = en.isBoss ? stunDuration * 0.35 : Math.max(en.stunTimer, stunDuration || 0.65);
+          }
+
+          SFX.hit(isCrit);
+          Game.cameraShake = isCrit ? 0.42 : 0.22;
+          spawnParticles3D(en.x, 1.0, en.z, isCrit ? 0xfbbf24 : 0xef4444, isCrit ? 16 : 9);
+
+          if (en.hp <= 0) {
+            onEnemyKilled(en);
+          }
+        }
+      });
+    }
+
+    function onEnemyKilled(en) {
+      if (en.isBoss) {
+        SFX.levelUp();
+        spawnParticles3D(en.x, 1.5, en.z, 0xfbbf24, 45);
+        setTimeout(() => finishGame(true), 800);
+        return;
+      }
+
+      scene.remove(en.mesh.root);
+      if (en.hpBarSprite) scene.remove(en.hpBarSprite);
+
+      Game.catsBeat++;
+      const repGain = en.isDog ? 12 : 20 + en.level * 8;
+      addReputation(repGain);
+      addStatXP('str', 15 + en.level * 5);
+      addStatXP('agi', 10 + en.level * 4);
+      spawnParticles3D(en.x, 0.9, en.z, 0x2ec4b6, 18);
+      showToast(`¡Venciste a <strong>${en.name}</strong>! +${repGain} Reputación`, 2000);
+
+      if (!en.isDog) {
+        setTimeout(() => {
+          if (Game.active && !Game.ended) {
+            spawnRivalCat(en.homeX, en.homeZ, en.breed, en.level, en.name);
+          }
+        }, 16000);
+      }
+    }
+
+    function performDash() {
+      if (!Game.active || Game.ended) return;
+      const p = Game.player;
+      if (p.dashCd > 0 || p.energy < 15) return;
+
+      p.energy -= 15;
+      p.dashTime = 0.22;
+      p.invuln = 0.38;
+      p.vy = 6.2;
+
+      const baseCd = p.breed.id === 'siames' ? 0.65 : 1.05;
+      p.dashCd = Math.max(0.4, baseCd - (p.agi - 10) * 0.02);
+
+      // Esquiva en la dirección WASD o hacia donde apunta el ratón
+      let mx = 0, mz = 0;
+      if (Keys['KeyW'] || Keys['ArrowUp']) mz -= 1;
+      if (Keys['KeyS'] || Keys['ArrowDown']) mz += 1;
+      if (Keys['KeyA'] || Keys['ArrowLeft']) mx -= 1;
+      if (Keys['KeyD'] || Keys['ArrowRight']) mx += 1;
+
+      if (mx !== 0 || mz !== 0) {
+        p.dashVec.set(mx, 0, mz).normalize();
+      } else {
+        p.dashVec.set(Math.sin(p.yaw), 0, Math.cos(p.yaw)).normalize();
+      }
+
+      SFX.dash();
+      spawnParticles3D(p.x, 0.5, p.z, 0x38bdf8, 12);
+    }
+
+    function performMeow() {
+      if (!Game.active || Game.ended) return;
+      const p = Game.player;
+      SFX.meow();
+      spawnParticles3D(p.x, 1.3, p.z, 0xfbbf24, 8);
+
+      let fed = false;
+      Game.humans.forEach(h => {
+        const dist = Math.hypot(h.x - p.x, h.z - p.z);
+        if (dist < 5.5 && h.begCd <= 0) {
+          h.begCd = 9;
+          fed = true;
+          const goodMenu = [FOOD_CATALOG[0], FOOD_CATALOG[1], FOOD_CATALOG[2], FOOD_CATALOG[3]];
+          const pick = goodMenu[Math.floor(Math.random() * goodMenu.length)];
+          spawnFood(h.x + (Math.random() - 0.5) * 1.5, h.z + (Math.random() - 0.5) * 1.5, pick);
+        }
+      });
+
+      if (fed) {
+        showToast('¡Tu maullido enterneció a un transeúnte y te lanzó comida!', 2200);
+      }
+    }
+
+    function eatFoodItem(food) {
+      const p = Game.player;
+      Game.foodEaten++;
+      SFX.eat();
+
+      const xpMult = p.breed.id === 'callejero' ? 1.25 : 1.0;
+      const heal = Math.round(food.type.hp * (1 + p.con * 0.03));
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      p.energy = Math.min(p.maxEnergy, p.energy + 25);
+
+      if (food.type.isTrash && p.breed.id !== 'callejero') {
+        p.poisonTimer = 4.0;
+        showToast('Comiste basura en mal estado: -20% velocidad durante 4s', 1800);
+      } else if (food.type.isCatnip) {
+        p.catnipTimer = 14.0;
+        showToast('¡<strong>HIERBA GATERA</strong>! +40% Daño y +30% Velocidad durante 14s', 2600);
+      }
+
+      const xpVal = Math.round(food.type.xp * xpMult);
+      if (food.type.stat === 'all') {
+        ['str', 'agi', 'con', 'sta'].forEach(s => addStatXP(s, xpVal));
+      } else {
+        addStatXP(food.type.stat, xpVal);
+      }
+
+      addReputation(food.type.rep);
+      spawnParticles3D(food.x, 0.5, food.z, food.type.color, 14);
+    }
+
+    function addStatXP(stat, amount) {
+      const p = Game.player;
+      Game.statXP[stat] += amount;
+      const req = 32 + p[stat] * 5;
+      if (Game.statXP[stat] >= req) {
+        Game.statXP[stat] -= req;
+        p[stat] += 1;
+        p.level += 1;
+        p.maxHp = 80 + p.con * 7;
+        p.hp = Math.min(p.maxHp, p.hp + 25);
+        p.maxEnergy = 70 + p.sta * 6;
+        p.energy = p.maxEnergy;
+
+        SFX.levelUp();
+        const labels = { str: 'Fuerza', agi: 'Agilidad', con: 'Constitución', sta: 'Energía' };
+        showToast(`¡SUBISTE DE NIVEL! <strong>${labels[stat]}</strong> aumentó a ${p[stat]}`, 2200);
+      }
+    }
+
+    function addReputation(amount) {
+      const p = Game.player;
+      const wasUnlocked = p.rep >= p.repMax;
+      p.rep = Math.min(p.repMax, p.rep + amount);
+      if (!wasUnlocked && p.rep >= p.repMax) {
+        SFX.levelUp();
+        showToast('¡REPUTACIÓN MÁXIMA! Ve al Norte (Plaza del Ayuntamiento) y derrota a Don Aurelio', 4200);
+        document.getElementById('quest-desc').innerHTML =
+          '¡Acceso desbloqueado! Dirígete al <strong>Norte (Plaza del Ayuntamiento)</strong> y vence al Presidente.';
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 9. LÓGICA DE ACTUALIZACIÓN EN TIEMPO REAL (FÍSICA 3D, IA Y JEFE DE 3 FASES)
+     * ============================================================================
+     */
+    function updateWorld(dt) {
+      if (!Game.active || Game.ended) return;
+
+      const p = Game.player;
+      p.attackCd = Math.max(0, p.attackCd - dt);
+      p.dashCd = Math.max(0, p.dashCd - dt);
+      p.invuln = Math.max(0, p.invuln - dt);
+      p.catnipTimer = Math.max(0, p.catnipTimer - dt);
+      p.poisonTimer = Math.max(0, p.poisonTimer - dt);
+      p.outOfCombat += dt;
+
+      if (p.comboResetTimer > 0) {
+        p.comboResetTimer -= dt;
+        if (p.comboResetTimer <= 0) p.comboStep = 0;
+      }
+
+      // Regeneración de Energía y Salud
+      const enRegen = (12 + p.sta * 0.85) * (p.breed.id === 'sphynx' ? 2.0 : 1.0);
+      p.energy = Math.min(p.maxEnergy, p.energy + enRegen * dt);
+
+      if (p.breed.id === 'persa' && p.outOfCombat > 3.0 && p.hp < p.maxHp) {
+        p.hp = Math.min(p.maxHp, p.hp + 7.5 * dt);
+      }
+
+      // Gravedad vertical para saltos
+      if (p.y > 0.15 || p.vy !== 0) {
+        p.y += p.vy * dt;
+        p.vy -= 19 * dt;
+        if (p.y <= 0.15) {
+          p.y = 0.15;
+          p.vy = 0;
+        }
+      }
+
+      // Movimiento con WASD
+      let vx = 0, vz = 0;
+      if (p.dashTime > 0) {
+        p.dashTime -= dt;
+        vx = p.dashVec.x * 16.5;
+        vz = p.dashVec.z * 16.5;
+      } else {
+        if (Keys['KeyW'] || Keys['ArrowUp']) vz -= 1;
+        if (Keys['KeyS'] || Keys['ArrowDown']) vz += 1;
+        if (Keys['KeyA'] || Keys['ArrowLeft']) mxLeft();
+        if (Keys['KeyD'] || Keys['ArrowRight']) mxRight();
+
+        function mxLeft() { vx -= 1; }
+        function mxRight() { vx += 1; }
+
+        if (vx !== 0 || vz !== 0) {
+          const len = Math.hypot(vx, vz);
+          const speed = (5.4 + p.agi * 0.24) * (p.catnipTimer > 0 ? 1.3 : 1.0) * (p.poisonTimer > 0 ? 0.8 : 1.0);
+          vx = (vx / len) * speed;
+          vz = (vz / len) * speed;
+          p.walkCycle += dt * 14;
+        } else {
+          p.walkCycle = 0;
+        }
+      }
+
+      const nextX = p.x + vx * dt;
+      const nextZ = p.z + vz * dt;
+      if (canMoveTo(nextX, p.z)) p.x = nextX;
+      if (canMoveTo(p.x, nextZ)) p.z = nextZ;
+
+      p.mesh.root.position.set(p.x, p.y, p.z);
+
+      // Raycasting del ratón sobre el plano del suelo para apuntar el ataque 3D
+      raycaster.setFromCamera(mouseNDC, camera);
+      if (raycaster.ray.intersectPlane(groundPlane, aimWorldPoint)) {
+        aimReticle.position.set(aimWorldPoint.x, 0.26, aimWorldPoint.z);
+        const dx = aimWorldPoint.x - p.x;
+        const dz = aimWorldPoint.z - p.z;
+        if (Math.hypot(dx, dz) > 0.15) {
+          const targetYaw = Math.atan2(dx, dz);
+          p.yaw = targetYaw;
+          aimReticle.rotation.y = targetYaw;
+        }
+      }
+      p.mesh.root.rotation.y = p.yaw;
+
+      // Animación articulada del gato jugador
+      animateCatModel(p.mesh, p.walkCycle, dt);
+
+      // Brújula 3D hacia el Presidente
+      if (p.rep >= p.repMax && Game.boss && Game.boss.hp > 0) {
+        const toBossX = Game.boss.x - p.x;
+        const toBossZ = Game.boss.z - p.z;
+        const distBoss = Math.hypot(toBossX, toBossZ);
+        if (distBoss > 7) {
+          bossCompassArrow.visible = true;
+          const angle = Math.atan2(toBossX, toBossZ);
+          bossCompassArrow.position.set(p.x + Math.sin(angle) * 2.1, 0.35, p.z + Math.cos(angle) * 2.1);
+          bossCompassArrow.rotation.y = angle;
+        } else {
+          bossCompassArrow.visible = false;
+        }
+      } else {
+        bossCompassArrow.visible = false;
+      }
+
+      // Recolección y flotación de comida
+      for (let i = Game.foods.length - 1; i >= 0; i--) {
+        const f = Game.foods[i];
+        f.phase += dt * 3.5;
+        f.mesh.position.y = 0.38 + Math.sin(f.phase) * 0.08;
+        f.mesh.rotation.y += dt * 1.8;
+
+        if (Math.hypot(f.x - p.x, f.z - p.z) < 1.35) {
+          eatFoodItem(f);
+          scene.remove(f.mesh);
+          Game.foods.splice(i, 1);
+        }
+      }
+
+      // Movimiento y suelta de comida de transeúntes
+      Game.humans.forEach(h => {
+        h.begCd = Math.max(0, h.begCd - dt);
+        h.dropTimer -= dt;
+        const nx = h.x + h.vx * dt;
+        const nz = h.z + h.vz * dt;
+        if (canMoveTo(nx, nz, 0.5) && nz > -24) {
+          h.x = nx;
+          h.z = nz;
+          h.mesh.root.rotation.y = Math.atan2(h.vx, h.vz);
+          h.walkCycle += dt * 8;
+          h.mesh.legs[0].rotation.x = Math.sin(h.walkCycle) * 0.45;
+          h.mesh.legs[1].rotation.x = -Math.sin(h.walkCycle) * 0.45;
+        } else {
+          h.vx = (Math.random() - 0.5) * 2.6;
+          h.vz = (Math.random() - 0.5) * 2.6;
+        }
+        h.mesh.root.position.set(h.x, 0.15, h.z);
+
+        if (h.dropTimer <= 0) {
+          h.dropTimer = 8 + Math.random() * 8;
+          if (Game.foods.length < 20) spawnFood(h.x, h.z);
+        }
+      });
+
+      // Actualizar enemigos y Jefe Final
+      updateEnemiesAndBoss(dt);
+
+      // Proyectiles del Presidente
+      for (let i = Game.projectiles.length - 1; i >= 0; i--) {
+        const pr = Game.projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.z += pr.vz * dt;
+        pr.life -= dt;
+        pr.mesh.position.set(pr.x, 1.0, pr.z);
+        pr.mesh.rotation.y += dt * 10;
+
+        if (!canMoveTo(pr.x, pr.z, 0.25) || pr.life <= 0) {
+          scene.remove(pr.mesh);
+          Game.projectiles.splice(i, 1);
+          continue;
+        }
+
+        if (Math.hypot(pr.x - p.x, pr.z - p.z) < 0.95 && p.invuln <= 0) {
+          damagePlayer(pr.damage, pr.x, pr.z);
+          scene.remove(pr.mesh);
+          Game.projectiles.splice(i, 1);
+        }
+      }
+
+      // Zonas telegrafiadas en el suelo
+      for (let i = Game.telegraphs.length - 1; i >= 0; i--) {
+        const tg = Game.telegraphs[i];
+        tg.timer -= dt;
+        const progress = 1 - tg.timer / tg.maxTimer;
+        tg.mesh.material.opacity = 0.25 + progress * 0.55;
+
+        if (tg.timer <= 0) {
+          const dist = Math.hypot(p.x - tg.x, p.z - tg.z);
+          // Si el gato está saltando (esquiva en el aire) evita la onda sísmica del suelo
+          const avoidedByJump = tg.isShockwave && p.y > 0.55;
+          if (dist <= tg.radius && p.invuln <= 0 && !avoidedByJump) {
+            damagePlayer(tg.damage, tg.x, tg.z);
+          }
+          SFX.bossSlam();
+          Game.cameraShake = 0.55;
+          spawnParticles3D(tg.x, 0.4, tg.z, 0xe63946, 24);
+          scene.remove(tg.mesh);
+          Game.telegraphs.splice(i, 1);
+        }
+      }
+
+      // Partículas y estelas de garras
+      for (let i = Game.particles.length - 1; i >= 0; i--) {
+        const pt = Game.particles[i];
+        pt.mesh.position.x += pt.vx * dt;
+        pt.mesh.position.y += pt.vy * dt;
+        pt.mesh.position.z += pt.vz * dt;
+        pt.vy -= 14 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          scene.remove(pt.mesh);
+          Game.particles.splice(i, 1);
+        }
+      }
+
+      for (let i = Game.slashEffects.length - 1; i >= 0; i--) {
+        const sl = Game.slashEffects[i];
+        sl.life -= dt;
+        sl.mesh.children.forEach(c => {
+          c.material.opacity = Math.max(0, sl.life / sl.maxLife);
+        });
+        if (sl.life <= 0) {
+          scene.remove(sl.mesh);
+          Game.slashEffects.splice(i, 1);
+        }
+      }
+
+      // Seguimiento suave de cámara isométrica 3D
+      if (Game.cameraShake > 0) Game.cameraShake = Math.max(0, Game.cameraShake - dt * 1.8);
+      const shakeX = (Math.random() - 0.5) * Game.cameraShake;
+      const shakeZ = (Math.random() - 0.5) * Game.cameraShake;
+
+      const targetCamX = p.x + shakeX;
+      const targetCamY = 17.5;
+      const targetCamZ = p.z + 16.5 + shakeZ;
+
+      camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 8);
+      camera.position.y += (targetCamY - camera.position.y) * Math.min(1, dt * 8);
+      camera.position.z += (targetCamZ - camera.position.z) * Math.min(1, dt * 8);
+      camera.lookAt(p.x, 0.8, p.z - 1.2);
+
+      sunLight.position.set(p.x + 26, 44, p.z + 22);
+      sunLight.target.position.set(p.x, 0, p.z);
+
+      refreshHUD();
+      drawRadar();
+    }
+
+    function animateCatModel(catMesh, walkCycle, dt) {
+      const t = performance.now() * 0.004;
+      // Balanceo natural de cola
+      catMesh.tailSegments.forEach((seg, idx) => {
+        seg.rotation.z = Math.sin(t + idx * 0.7) * 0.28;
+      });
+
+      if (walkCycle > 0) {
+        catMesh.legs[0].rotation.x = Math.sin(walkCycle) * 0.65;
+        catMesh.legs[1].rotation.x = -Math.sin(walkCycle) * 0.65;
+        catMesh.legs[2].rotation.x = -Math.sin(walkCycle) * 0.65;
+        catMesh.legs[3].rotation.x = Math.sin(walkCycle) * 0.65;
+        catMesh.bodyGroup.position.y = 0.68 + Math.abs(Math.sin(walkCycle)) * 0.06;
+      } else {
+        catMesh.legs.forEach(l => { l.rotation.x *= 0.82; });
+        catMesh.bodyGroup.position.y = 0.68 + Math.sin(t * 1.5) * 0.02;
+      }
+    }
+
+    function updateEnemiesAndBoss(dt) {
+      const p = Game.player;
+      const bossHud = document.getElementById('boss-hud');
+
+      Game.enemies.forEach(en => {
+        if (en.hp <= 0) return;
+
+        en.attackCd = Math.max(0, en.attackCd - dt);
+        if (en.stunTimer > 0) {
+          en.stunTimer -= dt;
+          return;
+        }
+
+        const dx = p.x - en.x;
+        const dz = p.z - en.z;
+        const dist = Math.hypot(dx, dz);
+
+        // LÓGICA DEL JEFE FINAL DE 3 FASES (DON AURELIO)
+        if (en.isBoss) {
+          if (p.rep < p.repMax) return;
+
+          if (dist < 16 || en.engaged) {
+            en.engaged = true;
+            bossHud.style.display = 'block';
+            document.getElementById('boss-hp-fill').style.width = `${Math.max(0, (en.hp / en.maxHp) * 100)}%`;
+
+            // Transiciones de Fases
+            const hpRatio = en.hp / en.maxHp;
+            if (hpRatio <= 0.30 && en.phase < 3) {
+              en.phase = 3;
+              en.speed = 5.6;
+              en.mesh.auraRing.material.opacity = 0.85;
+              document.getElementById('boss-phase-badge').textContent = 'FASE III — FURIA PRESIDENCIAL';
+              SFX.bossSlam();
+              showToast('¡<strong>FASE III</strong>! Don Aurelio desata su Furia Presidencial.', 3200);
+            } else if (hpRatio <= 0.65 && en.phase < 2) {
+              en.phase = 2;
+              en.speed = 4.9;
+              document.getElementById('boss-phase-badge').textContent = 'FASE II — ESCOLTA ARMADA';
+              SFX.bossSlam();
+              showToast('¡<strong>FASE II</strong>! El Presidente llama a sus Dóberman de élite.', 3200);
+              spawnSecurityDog(en.x - 3.5, en.z + 2);
+              spawnSecurityDog(en.x + 3.5, en.z + 2);
+            }
+
+            if (en.phase === 3) {
+              en.mesh.auraRing.rotation.z += dt * 3;
+            }
+
+            // Embestida Presidencial
+            en.dashCd -= dt;
+            if (en.dashTime > 0) {
+              en.dashTime -= dt;
+              const nx = en.x + en.dashDir.x * 13.5 * dt;
+              const nz = en.z + en.dashDir.z * 13.5 * dt;
+              if (canMoveTo(nx, nz, 0.95)) {
+                en.x = nx;
+                en.z = nz;
+              }
+              if (Math.hypot(p.x - en.x, p.z - en.z) < 1.85 && p.invuln <= 0) {
+                damagePlayer(en.phase === 3 ? 34 : 26, en.x, en.z);
+              }
+            } else if (en.dashCd <= 0 && dist > 4.5 && dist < 14) {
+              en.dashCd = en.phase === 3 ? 3.6 : 5.2;
+              en.dashTime = 0.38;
+              en.dashDir.set(dx, 0, dz).normalize();
+              SFX.bossSlam();
+            } else if (dist > 2.3) {
+              const nx = en.x + (dx / dist) * en.speed * dt;
+              const nz = en.z + (dz / dist) * en.speed * dt;
+              if (canMoveTo(nx, nz, 0.95)) {
+                en.x = nx;
+                en.z = nz;
+              }
+              en.walkCycle += dt * 9;
+              en.mesh.legs[0].rotation.x = Math.sin(en.walkCycle) * 0.5;
+              en.mesh.legs[1].rotation.x = -Math.sin(en.walkCycle) * 0.5;
+              en.mesh.arms[0].rotation.x = -Math.sin(en.walkCycle) * 0.5;
+              en.mesh.arms[1].rotation.x = Math.sin(en.walkCycle) * 0.5;
+            } else if (en.attackCd <= 0) {
+              const slowFactor = p.breed.id === 'sphynx' ? 1.3 : 1.0;
+              en.attackCd = (en.phase === 3 ? 0.95 : 1.3) * slowFactor;
+              if (p.invuln <= 0) {
+                damagePlayer(en.phase === 3 ? 32 : 24, en.x, en.z);
+              }
+            }
+
+            // Habilidades especiales telegrafiadas del Presidente
+            en.specialCd -= dt;
+            if (en.specialCd <= 0) {
+              en.specialCd = en.phase === 3 ? 2.6 : en.phase === 2 ? 3.5 : 4.4;
+              const angleToPlayer = Math.atan2(dx, dz);
+
+              if (en.phase === 1) {
+                // Onda sísmica + abanico de 3 maletines
+                spawnTelegraphZone(p.x, p.z, 3.4, 1.05, 28, true);
+                [-0.28, 0, 0.28].forEach(offset => {
+                  spawnPresidentBriefcase(en.x, en.z, angleToPlayer + offset, 11, 20);
+                });
+              } else if (en.phase === 2) {
+                // Doble impacto en área + abanico de 5 maletines
+                spawnTelegraphZone(p.x, p.z, 3.6, 0.95, 32, true);
+                spawnTelegraphZone(en.x, en.z, 4.5, 1.1, 30, true);
+                [-0.45, -0.22, 0, 0.22, 0.45].forEach(offset => {
+                  spawnPresidentBriefcase(en.x, en.z, angleToPlayer + offset, 13, 22);
+                });
+              } else {
+                // Fase 3: Lluvia de decretos alrededor + anillo de maletines
+                for (let k = 0; k < 3; k++) {
+                  const rx = p.x + (Math.random() - 0.5) * 6.5;
+                  const rz = p.z + (Math.random() - 0.5) * 6.5;
+                  spawnTelegraphZone(rx, rz, 3.2, 0.85, 35, true);
+                }
+                for (let a = 0; a < 8; a++) {
+                  spawnPresidentBriefcase(en.x, en.z, (Math.PI * 2 * a) / 8, 13.5, 24);
+                }
+              }
+            }
+
+            en.yaw = Math.atan2(dx, dz);
+            en.mesh.root.position.set(en.x, 0.15, en.z);
+            en.mesh.root.rotation.y = en.yaw;
+          }
+          return;
+        }
+
+        // LÓGICA DE GATOS RIVALES Y PERROS GUARDIANES
+        const aggroDist = en.isDog ? 16 : 8.5;
+        if (dist < aggroDist) {
+          const stopDist = en.isDog ? 1.65 : 1.45;
+          if (dist > stopDist) {
+            const nx = en.x + (dx / dist) * en.speed * dt;
+            const nz = en.z + (dz / dist) * en.speed * dt;
+            if (canMoveTo(nx, nz)) {
+              en.x = nx;
+              en.z = nz;
+            }
+            en.walkCycle += dt * 12;
+          } else if (en.attackCd <= 0) {
+            const slowFactor = p.breed.id === 'sphynx' ? 1.3 : 1.0;
+            en.attackCd = (en.isDog ? 1.1 : 1.45) * slowFactor;
+            if (p.invuln <= 0) {
+              damagePlayer(en.damage, en.x, en.z);
+            }
+          }
+          en.yaw = Math.atan2(dx, dz);
+        } else {
+          en.walkCycle = 0;
+        }
+
+        en.mesh.root.position.set(en.x, 0.15, en.z);
+        en.mesh.root.rotation.y = en.yaw;
+        if (en.hpBarSprite) {
+          en.hpBarSprite.position.set(en.x, en.isDog ? 2.1 : 1.85, en.z);
+        }
+
+        if (!en.isDog) {
+          animateCatModel(en.mesh, en.walkCycle, dt);
+        } else {
+          en.mesh.legs.forEach((l, i) => {
+            l.rotation.x = Math.sin(en.walkCycle + (i % 2) * Math.PI) * 0.55;
+          });
+        }
+      });
+    }
+
+    function damagePlayer(rawDmg, srcX, srcZ) {
+      const p = Game.player;
+      p.outOfCombat = 0;
+      p.invuln = 0.45;
+
+      const persaBonus = p.breed.id === 'persa' ? 0.85 : 1.0;
+      const defFactor = Math.max(0.45, 1 - (p.con - 8) * 0.022) * persaBonus;
+      const finalDmg = Math.max(2, Math.round(rawDmg * defFactor));
+
+      p.hp = Math.max(0, p.hp - finalDmg);
+      SFX.hit(false);
+      Game.cameraShake = 0.35;
+      spawnParticles3D(p.x, 0.9, p.z, 0xef4444, 12);
+
+      // Retroceso
+      const dx = p.x - srcX;
+      const dz = p.z - srcZ;
+      const len = Math.hypot(dx, dz) || 1;
+      const kx = p.x + (dx / len) * 0.75;
+      const kz = p.z + (dz / len) * 0.75;
+      if (canMoveTo(kx, kz)) {
+        p.x = kx;
+        p.z = kz;
+      }
+
+      if (p.hp <= 0) {
+        finishGame(false);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 10. HUD EN TIEMPO REAL, RADAR URBANO Y PANTALLAS DE SELECCIÓN / FINAL
+     * ============================================================================
+     */
+    function refreshHUD() {
+      const p = Game.player;
+      if (!p) return;
+
+      document.getElementById('hud-breed').textContent = p.breed.name.toUpperCase();
+      document.getElementById('hud-lvl').textContent = `NIVEL ${p.level}`;
+
+      document.getElementById('hp-fill').style.width = `${(p.hp / p.maxHp) * 100}%`;
+      document.getElementById('hp-val').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
+
+      document.getElementById('en-fill').style.width = `${(p.energy / p.maxEnergy) * 100}%`;
+      document.getElementById('en-val').textContent = `${Math.floor(p.energy)}/${p.maxEnergy}`;
+
+      document.getElementById('rep-fill').style.width = `${(p.rep / p.repMax) * 100}%`;
+      document.getElementById('rep-val').textContent = `${p.rep}/${p.repMax}`;
+
+      document.getElementById('st-str').textContent = p.str;
+      document.getElementById('st-agi').textContent = p.agi;
+      document.getElementById('st-con').textContent = p.con;
+      document.getElementById('st-sta').textContent = p.sta;
+
+      const statusEl = document.getElementById('hud-passive-status');
+      if (p.catnipTimer > 0) {
+        statusEl.textContent = `★ Hierba Gatera (${p.catnipTimer.toFixed(1)}s)`;
+        statusEl.style.color = '#34d399';
+      } else if (p.poisonTimer > 0) {
+        statusEl.textContent = `▼ Intoxicado (${p.poisonTimer.toFixed(1)}s)`;
+        statusEl.style.color = '#a3e635';
+      } else {
+        statusEl.textContent = `Pasiva: ${p.breed.passiveName}`;
+        statusEl.style.color = '#2ec4b6';
+      }
+    }
+
+    const radarCanvas = document.getElementById('radarCanvas');
+    const radarCtx = radarCanvas.getContext('2d');
+
+    function drawRadar() {
+      const w = radarCanvas.width;
+      const h = radarCanvas.height;
+      radarCtx.clearRect(0, 0, w, h);
+
+      const toRadar = val => ((val + WORLD_HALF) / (WORLD_HALF * 2)) * w;
+
+      // Plaza del Ayuntamiento (Norte)
+      radarCtx.fillStyle = 'rgba(248, 250, 252, 0.25)';
+      radarCtx.fillRect(toRadar(-22), toRadar(-50), 44, 28);
+
+      // Parque Central (Este)
+      radarCtx.fillStyle = 'rgba(45, 106, 79, 0.45)';
+      radarCtx.fillRect(toRadar(10), toRadar(-30), 36, 32);
+
+      // Comida (puntos verdes/celestes)
+      Game.foods.forEach(f => {
+        radarCtx.fillStyle = '#38bdf8';
+        radarCtx.fillRect(toRadar(f.x) - 1.5, toRadar(f.z) - 1.5, 3, 3);
+      });
+
+      // Enemigos (puntos rojos)
+      Game.enemies.forEach(en => {
+        if (en.hp <= 0) return;
+        radarCtx.fillStyle = en.isBoss ? '#fbbf24' : '#ef4444';
+        const sz = en.isBoss ? 6 : 4;
+        radarCtx.beginPath();
+        radarCtx.arc(toRadar(en.x), toRadar(en.z), sz / 2, 0, Math.PI * 2);
+        radarCtx.fill();
+      });
+
+      // Jugador (punto blanco brillante)
+      const p = Game.player;
+      radarCtx.fillStyle = '#ffffff';
+      radarCtx.beginPath();
+      radarCtx.arc(toRadar(p.x), toRadar(p.z), 3.5, 0, Math.PI * 2);
+      radarCtx.fill();
+    }
+
+    // Vista previa 3D giratoria en el menú inicial
+    let previewCatMesh = null;
+
+    function buildBreedSelectionCards() {
+      const grid = document.getElementById('breeds-grid');
+      grid.innerHTML = '';
+
+      BREEDS.forEach(b => {
+        const card = document.createElement('div');
+        card.className = `breed-option ${b.id === selectedBreed.id ? 'active' : ''}`;
+        card.innerHTML = `
+          <div>
+            <div class="breed-opt-role">${b.role}</div>
+            <div class="breed-opt-name">${b.name}</div>
+          </div>
+          <div class="breed-opt-stats">
+            <span>Fuerza: <strong>${b.stats.str}</strong></span>
+            <span>Agilidad: <strong>${b.stats.agi}</strong></span>
+            <span>Constit.: <strong>${b.stats.con}</strong></span>
+            <span>Energía: <strong>${b.stats.sta}</strong></span>
+          </div>
+          <div class="breed-opt-passive">
+            <strong>${b.passiveName}</strong>
+            ${b.passiveDesc}
+          </div>
+        `;
+        card.onclick = () => {
+          selectedBreed = b;
+          SFX.meow();
+          buildBreedSelectionCards();
+          updatePreviewCat();
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function updatePreviewCat() {
+      if (previewCatMesh) scene.remove(previewCatMesh.root);
+      previewCatMesh = buildCatMesh(selectedBreed);
+      previewCatMesh.root.position.set(22, 0.25, 24);
+      previewCatMesh.root.scale.setScalar(selectedBreed.scale * 1.35);
+      scene.add(previewCatMesh.root);
+    }
+
+    function startNewSession(keepStats = false) {
+      SFX.init();
+      SFX.meow();
+
+      if (previewCatMesh) {
+        scene.remove(previewCatMesh.root);
+        previewCatMesh = null;
+      }
+
+      if (!keepStats) {
+        Game.statXP = { str: 0, agi: 0, con: 0, sta: 0 };
+        Game.catsBeat = 0;
+        Game.foodEaten = 0;
+      }
+
+      createPlayerEntity(selectedBreed, keepStats);
+      populateCityEntities();
+
+      Game.active = true;
+      Game.ended = false;
+
+      document.getElementById('select-screen').style.display = 'none';
+      document.getElementById('end-screen').style.display = 'none';
+      document.getElementById('boss-hud').style.display = 'none';
+      document.getElementById('hud').style.display = 'flex';
+
+      if (Game.player.rep >= Game.player.repMax) {
+        document.getElementById('quest-desc').innerHTML =
+          '¡Acceso desbloqueado! Dirígete al <strong>Norte (Plaza del Ayuntamiento)</strong> y vence al Presidente.';
+      } else {
+        document.getElementById('quest-desc').innerHTML =
+          'Aliméntate de los restos de los transeúntes y derrota gatos callejeros para alcanzar <strong>100 de Reputación</strong> y desafiar al Presidente.';
+      }
+
+      showToast(`¡Controlas a <strong>${selectedBreed.name}</strong>! Apunta con el ratón y ataca.`, 3200);
+    }
+
+    function finishGame(isVictory) {
+      Game.active = false;
+      Game.ended = true;
+
+      const p = Game.player;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('boss-hud').style.display = 'none';
+      document.getElementById('end-screen').style.display = 'flex';
+
+      const title = document.getElementById('end-title');
+      const sub = document.getElementById('end-subtitle');
+      const statsBox = document.getElementById('end-stats-box');
+
+      if (isVictory) {
+        title.textContent = '¡NUEVO PRESIDENTE DE LA CIUDAD!';
+        sub.textContent =
+          'Has derrotado a Don Aurelio en sus tres fases sin usar una sola arma, solo con tus garras, reflejos y alimento callejero. ¡La ciudad ahora pertenece a los gatos!';
+      } else {
+        title.textContent = 'DERROTADO EN EL ASFALTO';
+        sub.textContent =
+          'El combate fue feroz. Recuerda esquivar con Espacio en el momento justo, apuntar bien con el ratón y subir tus estadísticas comiendo por la ciudad.';
+      }
+
+      statsBox.innerHTML = `
+        <strong>Linaje:</strong> ${p.breed.name} (Nivel ${p.level})<br>
+        <strong>Atributos Finales:</strong> Fuerza ${p.str} · Agilidad ${p.agi} · Constitución ${p.con} · Energía ${p.sta}<br>
+        <strong>Gatos vencidos:</strong> ${Game.catsBeat} · <strong>Alimentos devorados:</strong> ${Game.foodEaten}
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 11. EVENTOS DE CONTROL Y BUCLE PRINCIPAL DE RENDERIZADO 3D
+     * ============================================================================
+     */
+    window.addEventListener('keydown', e => {
+      Keys[e.code] = true;
+      if (!Game.active || Game.ended) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        performDash();
+      }
+      if (e.code === 'KeyQ') performHeavyBite();
+      if (e.code === 'KeyE') performMeow();
+    });
+
+    window.addEventListener('keyup', e => {
+      Keys[e.code] = false;
+    });
+
+    renderer.domElement.addEventListener('mousedown', e => {
+      if (!Game.active || Game.ended) return;
+      if (e.button === 0) performLightSlash();
+      if (e.button === 2) performHeavyBite();
+    });
+
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+    document.getElementById('btn-start-game').onclick = () => startNewSession(false);
+    document.getElementById('btn-retry-keep').onclick = () => startNewSession(true);
+    document.getElementById('btn-back-menu').onclick = () => {
+      document.getElementById('end-screen').style.display = 'none';
+      document.getElementById('select-screen').style.display = 'flex';
+      updatePreviewCat();
+    };
+
+    document.getElementById('btn-meow').onclick = performMeow;
+    document.getElementById('btn-dash').onclick = performDash;
+    document.getElementById('btn-heavy').onclick = performHeavyBite;
+
+    document.getElementById('btn-sound').onclick = () => {
+      SFX.muted = !SFX.muted;
+      document.getElementById('btn-sound').textContent = SFX.muted ? 'Sonido: Silenciado' : 'Sonido: Activado';
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastFrameTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      if (previewCatMesh && !Game.active) {
+        previewCatMesh.root.rotation.y += dt * 1.1;
+        animateCatModel(previewCatMesh, 0, dt);
+        camera.position.set(22, 3.2, 29.5);
+        camera.lookAt(22, 1.1, 24);
+      } else {
+        updateWorld(dt);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Inicialización de la ciudad y vista previa 3D
+    buildCityEnvironment();
+    buildBreedSelectionCards();
+    updatePreviewCat();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
